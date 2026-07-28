@@ -1,0 +1,17 @@
+{
+	"name": "SQL_Read_csv",
+	"properties": {
+		"content": {
+			"query": "SELECT * FROM OPENROWSET\n  (\n      BULK 'landing/DM/Customer_may1.csv',\n      DATA_SOURCE = 'SqlOnDemandDemo',\n      FORMAT = 'CSV'\n  )",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "clintrial_dev",
+				"poolName": "Built-in"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}

@@ -1,0 +1,17 @@
+{
+	"name": "sql_created_external_table",
+	"properties": {
+		"content": {
+			"query": "-- CREATE EXTERNAL FILE FORMAT ff_csv\n-- WITH (  \n--     FORMAT_TYPE = DELIMITEDTEXT,\n--     FORMAT_OPTIONS ( FIELD_TERMINATOR = ',', STRING_DELIMITER = '\"', FIRST_ROW = 2 )\n-- );\n\n-- CREATE EXTERNAL FILE FORMAT ff_parquet WITH (  FORMAT_TYPE = PARQUET );\n\n-- CREATE EXTERNAL FILE FORMAT ff_delta WITH (  FORMAT_TYPE = DELTA );\n\n-------------------------------------------------------------------------------------------------------------------\nUSE db_clintrial_dev;\n\nCREATE EXTERNAL TABLE TA\n(\n    sale_id INT,\n    product VARCHAR(50),\n    category VARCHAR(50),\n    quantity INT,\n    price DECIMAL(10,2),\n    sale_date DATE,\n    region VARCHAR(20)\n)\nWITH (\n    LOCATION = 'synapse-files/clintrial_data_files/TA/sales_may1.csv',\n    DATA_SOURCE = ds_stsynapseclinproject,\n    FILE_FORMAT = ff_csv\n);\n\nSELECT * FROM dbo.TA;\n",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "db_clintrial_dev",
+				"poolName": "Built-in"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}
