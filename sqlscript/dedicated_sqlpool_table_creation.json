@@ -1,0 +1,17 @@
+{
+	"name": "dedicated_sqlpool_table_creation",
+	"properties": {
+		"content": {
+			"query": "CREATE TABLE [dbo].[Customers]\n(\n    [customer_id] INT,\n    [customer_name] VARCHAR(100),\n    [email] VARCHAR(100),\n    [phone] VARCHAR(20),\n    [address] VARCHAR(200),\n    [city] VARCHAR(50),\n    [state] CHAR(2),\n    [country] CHAR(2),\n    [zip_code] INT,\n    [segment] VARCHAR(20)\n);\n\nSELECT * FROM [dbo].[Customers]\n\nINSERT INTO [dbo].[Customers]\nVALUES(1001,'Aarav Sharma','aarav.sharma@example.com','+91-9876500001','12 MG Road','Pune','MH','IN',411001,'RETAIL')",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "dsp_dev001",
+				"poolName": "dsp_dev001"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}

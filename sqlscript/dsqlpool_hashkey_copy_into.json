@@ -1,0 +1,17 @@
+{
+	"name": "dsqlpool_hashkey_copy_into",
+	"properties": {
+		"content": {
+			"query": "CREATE TABLE [dbo].[VS]\n(\n    [STUDYID] VARCHAR(200),\n    [DOMAIN] VARCHAR(200),\n    [USUBJID] VARCHAR(200),\n    [VSSEQ] VARCHAR(200),\n    [VSTESTCD] VARCHAR(200),\n    [VSTEST] VARCHAR(200),\n    [VSORRES] VARCHAR(200),\n    [VSORRESU] VARCHAR(200),\n    [VISITNUM] VARCHAR(200),\n    [VISIT] VARCHAR(200),\n    [VSDTC] VARCHAR(200)\n)\nWITH\n( DISTRIBUTION = HASH (STUDYID));\n\nSELECT * FROM [dbo].[VS]\n\n\nCOPY INTO [dbo].[VS] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/VS/VS.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.VS');\n\nDBCC PDW_SHOWSPACEUSED('dbo.VS');\n\n-----------------------------------------------------------------------------\nCREATE TABLE LB\n(\n    STUDYID VARCHAR(200),\n    DOMAIN VARCHAR(200),\n    USUBJID VARCHAR(200),\n    LBSEQ VARCHAR(200),\n    LBTESTCD VARCHAR(200),\n    LBTEST VARCHAR(200),\n    LBCAT VARCHAR(200),\n    LBORRES VARCHAR(200),\n    LBORRESU VARCHAR(200),\n    LBORNRLO VARCHAR(200),\n    LBORNRHI VARCHAR(200),\n    LBNRIND VARCHAR(200),\n    VISITNUM VARCHAR(200),\n    VISIT VARCHAR(200),\n    LBDTC VARCHAR(200)\n)\nWITH(DISTRIBUTION = ROUND_ROBIN);\n\nCOPY INTO [dbo].[LB] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/LB/LB.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.LB');\n\nSELECT * FROM dbo.LB\nDBCC PDW_SHOWSPACEUSED('dbo.LB');\n\n-----------------------------------------------------------------------------\nCREATE TABLE [dbo].[TS]\n(\n    [STUDYID] VARCHAR(200),\n    [DOMAIN] VARCHAR(200),\n    [TSPARMCD] VARCHAR(200),\n    [TSPARM] VARCHAR(200),\n    [TSVAL] VARCHAR(200)\n)\nWITH\n(DISTRIBUTION = REPLICATE);\n\n\nCOPY INTO [dbo].[TS] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/TS.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.TS');\n\nSELECT * FROM dbo.TS\nDBCC PDW_SHOWSPACEUSED('dbo.TS');\n\n\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/TS.csv\n\n",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "dsp_dev001",
+				"poolName": "dsp_dev001"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}

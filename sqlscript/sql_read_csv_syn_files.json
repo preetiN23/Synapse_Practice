@@ -1,0 +1,17 @@
+{
+	"name": "sql_read_csv_syn_files",
+	"properties": {
+		"content": {
+			"query": "-- Read csv file as a sql table\n\nUSE db_clintrial_dev\n\nSELECT * FROM OPENROWSET\n( BULK 'synapse-files/clintrial_data_files/TA/sales_may1.csv',\n  DATA_SOURCE  = 'ds_stsynapseclinproject',\n  FORMAT ='CSV',\n  PARSER_VERSION = '2.0',\n  HEADER_ROW = TRUE\n)AS TA WHERE region='US';\n\n\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TA/sales_may1.csv\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/sales_may2.csv\n\nSELECT *, UPPER(product) AS NEW_Product FROM OPENROWSET\n( BULK 'synapse-files/clintrial_data_files/TS/sales_may2.csv',\n  DATA_SOURCE  = 'ds_stsynapseclinproject',\n  FORMAT ='CSV',\n  PARSER_VERSION = '2.0',\n  HEADER_ROW = TRUE\n)AS TS \n\n---------------------------------------------------------------------------\n-- Read parquet file as a sql table\n-- https://stclintraildev1.blob.core.windows.net/landing/src/CM/ingest_date=2026-07-13/CM_20260713092237.parquet\n\nSELECT * FROM OPENROWSET\n( BULK 'landing/src/CM/*/*.parquet',\n  DATA_SOURCE  = 'ds_stsyn_clintrial',\n  FORMAT ='PARQUET'\n)AS CM\n\n---------------------------------------------------------------------------\n-- Read DELTA TABLE as a sql table\n-- https://stclintraildev1.blob.core.windows.net/silver/cm/part-00000-3663dfec-b0b1-4329-a664-6f50e6828704.c000.zstd.parquet\n\nSELECT * FROM OPENROWSET\n( BULK 'silver/cm',\n  DATA_SOURCE  = 'ds_stsyn_clintrial',\n  FORMAT ='DELTA'\n)AS CM\n\n\n",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "db_clintrial_dev",
+				"poolName": "Built-in"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}
