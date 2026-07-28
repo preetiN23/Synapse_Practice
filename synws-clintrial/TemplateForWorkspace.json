@@ -1,0 +1,249 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"workspaceName": {
+			"type": "string",
+			"metadata": "Workspace name",
+			"defaultValue": "synws-clintrial"
+		},
+		"synws-clintrial-WorkspaceDefaultSqlServer_connectionString": {
+			"type": "secureString",
+			"metadata": "Secure string for 'connectionString' of 'synws-clintrial-WorkspaceDefaultSqlServer'",
+			"defaultValue": "Integrated Security=False;Encrypt=True;Connection Timeout=30;Data Source=tcp:synws-clintrial.sql.azuresynapse.net,1433;Initial Catalog=@{linkedService().DBName}"
+		},
+		"synws-clintrial-WorkspaceDefaultStorage_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://stsynapseclinproject.dfs.core.windows.net"
+		}
+	},
+	"variables": {
+		"workspaceId": "[concat('Microsoft.Synapse/workspaces/', parameters('workspaceName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('workspaceName'), '/synws-clintrial-WorkspaceDefaultSqlServer')]",
+			"type": "Microsoft.Synapse/workspaces/linkedServices",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"parameters": {
+					"DBName": {
+						"type": "String"
+					}
+				},
+				"annotations": [],
+				"type": "AzureSqlDW",
+				"typeProperties": {
+					"connectionString": "[parameters('synws-clintrial-WorkspaceDefaultSqlServer_connectionString')]"
+				},
+				"connectVia": {
+					"referenceName": "AutoResolveIntegrationRuntime",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('workspaceId'), '/integrationRuntimes/AutoResolveIntegrationRuntime')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/synws-clintrial-WorkspaceDefaultStorage')]",
+			"type": "Microsoft.Synapse/workspaces/linkedServices",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('synws-clintrial-WorkspaceDefaultStorage_properties_typeProperties_url')]"
+				},
+				"connectVia": {
+					"referenceName": "AutoResolveIntegrationRuntime",
+					"type": "IntegrationRuntimeReference"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('workspaceId'), '/integrationRuntimes/AutoResolveIntegrationRuntime')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/AutoResolveIntegrationRuntime')]",
+			"type": "Microsoft.Synapse/workspaces/integrationRuntimes",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"type": "Managed",
+				"typeProperties": {
+					"computeProperties": {
+						"location": "AutoResolve",
+						"dataFlowProperties": {
+							"computeType": "General",
+							"coreCount": 8,
+							"timeToLive": 0
+						}
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/WorkspaceSystemIdentity')]",
+			"type": "Microsoft.Synapse/workspaces/credentials",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"type": "ManagedIdentity",
+				"typeProperties": {}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/SQL_DBSetup')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "CREATE DATABASE clintrial_dev\n\n-- create master key that will protect the credentials:\nCREATE MASTER KEY ENCRYPTION BY PASSWORD = 'Clintrial@123123'\n\n-- create credentials for containers in our demo storage account\nCREATE DATABASE SCOPED CREDENTIAL sqlondemand\nWITH IDENTITY='Managed Identity';  \n\nGO\nCREATE EXTERNAL DATA SOURCE SqlOnDemandDemo WITH (\n    LOCATION = 'https://stsynapseclinproject.blob.core.windows.net',\n    CREDENTIAL = sqlondemand\n);",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "clintrial_dev",
+						"poolName": "Built-in"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/SQL_Read_csv')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "SELECT * FROM OPENROWSET\n  (\n      BULK 'landing/DM/Customer_may1.csv',\n      DATA_SOURCE = 'SqlOnDemandDemo',\n      FORMAT = 'CSV'\n  )",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "clintrial_dev",
+						"poolName": "Built-in"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/dedicated_sqlpool_table_creation')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "CREATE TABLE [dbo].[Customers]\n(\n    [customer_id] INT,\n    [customer_name] VARCHAR(100),\n    [email] VARCHAR(100),\n    [phone] VARCHAR(20),\n    [address] VARCHAR(200),\n    [city] VARCHAR(50),\n    [state] CHAR(2),\n    [country] CHAR(2),\n    [zip_code] INT,\n    [segment] VARCHAR(20)\n);\n\nSELECT * FROM [dbo].[Customers]\n\nINSERT INTO [dbo].[Customers]\nVALUES(1001,'Aarav Sharma','aarav.sharma@example.com','+91-9876500001','12 MG Road','Pune','MH','IN',411001,'RETAIL')",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "dsp_dev001",
+						"poolName": "dsp_dev001"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/dsqlpool_hashkey_copy_into')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "CREATE TABLE [dbo].[VS]\n(\n    [STUDYID] VARCHAR(200),\n    [DOMAIN] VARCHAR(200),\n    [USUBJID] VARCHAR(200),\n    [VSSEQ] VARCHAR(200),\n    [VSTESTCD] VARCHAR(200),\n    [VSTEST] VARCHAR(200),\n    [VSORRES] VARCHAR(200),\n    [VSORRESU] VARCHAR(200),\n    [VISITNUM] VARCHAR(200),\n    [VISIT] VARCHAR(200),\n    [VSDTC] VARCHAR(200)\n)\nWITH\n( DISTRIBUTION = HASH (STUDYID));\n\nSELECT * FROM [dbo].[VS]\n\n\nCOPY INTO [dbo].[VS] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/VS/VS.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.VS');\n\nDBCC PDW_SHOWSPACEUSED('dbo.VS');\n\n-----------------------------------------------------------------------------\nCREATE TABLE LB\n(\n    STUDYID VARCHAR(200),\n    DOMAIN VARCHAR(200),\n    USUBJID VARCHAR(200),\n    LBSEQ VARCHAR(200),\n    LBTESTCD VARCHAR(200),\n    LBTEST VARCHAR(200),\n    LBCAT VARCHAR(200),\n    LBORRES VARCHAR(200),\n    LBORRESU VARCHAR(200),\n    LBORNRLO VARCHAR(200),\n    LBORNRHI VARCHAR(200),\n    LBNRIND VARCHAR(200),\n    VISITNUM VARCHAR(200),\n    VISIT VARCHAR(200),\n    LBDTC VARCHAR(200)\n)\nWITH(DISTRIBUTION = ROUND_ROBIN);\n\nCOPY INTO [dbo].[LB] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/LB/LB.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.LB');\n\nSELECT * FROM dbo.LB\nDBCC PDW_SHOWSPACEUSED('dbo.LB');\n\n-----------------------------------------------------------------------------\nCREATE TABLE [dbo].[TS]\n(\n    [STUDYID] VARCHAR(200),\n    [DOMAIN] VARCHAR(200),\n    [TSPARMCD] VARCHAR(200),\n    [TSPARM] VARCHAR(200),\n    [TSVAL] VARCHAR(200)\n)\nWITH\n(DISTRIBUTION = REPLICATE);\n\n\nCOPY INTO [dbo].[TS] FROM 'https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/TS.csv'\nWITH (\n   FIELDTERMINATOR=',',\n   ROWTERMINATOR='0x0A'\n) OPTION (LABEL = 'COPY: dbo.TS');\n\nSELECT * FROM dbo.TS\nDBCC PDW_SHOWSPACEUSED('dbo.TS');\n\n\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/TS.csv\n\n",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "dsp_dev001",
+						"poolName": "dsp_dev001"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/serverless_sqlpool_example')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "CREATE DATABASE db_clintrial_dev\n\nUSE db_clintrial_dev;\n\nCREATE MASTER KEY ENCRYPTION BY PASSWORD = 'Clintrial@123123'\n\n-- create credentials for containers in our demo storage account\nCREATE DATABASE SCOPED CREDENTIAL cred_db_clintrial_dev\nWITH IDENTITY='Managed Identity';  \n\nGO\nCREATE EXTERNAL DATA SOURCE ds_stsynapseclinproject WITH (\n    LOCATION = 'https://stsynapseclinproject.blob.core.windows.net',\n    CREDENTIAL = cred_db_clintrial_dev\n);\n\n\nCREATE EXTERNAL DATA SOURCE ds_stsyn_clintrial WITH (\n    LOCATION = 'https://stclintraildev1.blob.core.windows.net',\n    CREDENTIAL = cred_db_clintrial_dev\n);",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "db_clintrial_dev",
+						"poolName": "Built-in"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/sql_created_external_table')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "-- CREATE EXTERNAL FILE FORMAT ff_csv\n-- WITH (  \n--     FORMAT_TYPE = DELIMITEDTEXT,\n--     FORMAT_OPTIONS ( FIELD_TERMINATOR = ',', STRING_DELIMITER = '\"', FIRST_ROW = 2 )\n-- );\n\n-- CREATE EXTERNAL FILE FORMAT ff_parquet WITH (  FORMAT_TYPE = PARQUET );\n\n-- CREATE EXTERNAL FILE FORMAT ff_delta WITH (  FORMAT_TYPE = DELTA );\n\n-------------------------------------------------------------------------------------------------------------------\nUSE db_clintrial_dev;\n\nCREATE EXTERNAL TABLE TA\n(\n    sale_id INT,\n    product VARCHAR(50),\n    category VARCHAR(50),\n    quantity INT,\n    price DECIMAL(10,2),\n    sale_date DATE,\n    region VARCHAR(20)\n)\nWITH (\n    LOCATION = 'synapse-files/clintrial_data_files/TA/sales_may1.csv',\n    DATA_SOURCE = ds_stsynapseclinproject,\n    FILE_FORMAT = ff_csv\n);\n\nSELECT * FROM dbo.TA;\n",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "db_clintrial_dev",
+						"poolName": "Built-in"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/sql_read_csv_syn_files')]",
+			"type": "Microsoft.Synapse/workspaces/sqlscripts",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"content": {
+					"query": "-- Read csv file as a sql table\n\nUSE db_clintrial_dev\n\nSELECT * FROM OPENROWSET\n( BULK 'synapse-files/clintrial_data_files/TA/sales_may1.csv',\n  DATA_SOURCE  = 'ds_stsynapseclinproject',\n  FORMAT ='CSV',\n  PARSER_VERSION = '2.0',\n  HEADER_ROW = TRUE\n)AS TA WHERE region='US';\n\n\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TA/sales_may1.csv\n-- https://stsynapseclinproject.blob.core.windows.net/synapse-files/clintrial_data_files/TS/sales_may2.csv\n\nSELECT *, UPPER(product) AS NEW_Product FROM OPENROWSET\n( BULK 'synapse-files/clintrial_data_files/TS/sales_may2.csv',\n  DATA_SOURCE  = 'ds_stsynapseclinproject',\n  FORMAT ='CSV',\n  PARSER_VERSION = '2.0',\n  HEADER_ROW = TRUE\n)AS TS \n\n---------------------------------------------------------------------------\n-- Read parquet file as a sql table\n-- https://stclintraildev1.blob.core.windows.net/landing/src/CM/ingest_date=2026-07-13/CM_20260713092237.parquet\n\nSELECT * FROM OPENROWSET\n( BULK 'landing/src/CM/*/*.parquet',\n  DATA_SOURCE  = 'ds_stsyn_clintrial',\n  FORMAT ='PARQUET'\n)AS CM\n\n---------------------------------------------------------------------------\n-- Read DELTA TABLE as a sql table\n-- https://stclintraildev1.blob.core.windows.net/silver/cm/part-00000-3663dfec-b0b1-4329-a664-6f50e6828704.c000.zstd.parquet\n\nSELECT * FROM OPENROWSET\n( BULK 'silver/cm',\n  DATA_SOURCE  = 'ds_stsyn_clintrial',\n  FORMAT ='DELTA'\n)AS CM\n\n\n",
+					"metadata": {
+						"language": "sql"
+					},
+					"currentConnection": {
+						"databaseName": "db_clintrial_dev",
+						"poolName": "Built-in"
+					},
+					"resultLimit": 5000
+				},
+				"type": "SqlQuery"
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('workspaceName'), '/dsp_dev001')]",
+			"type": "Microsoft.Synapse/workspaces/sqlPools",
+			"apiVersion": "2019-06-01-preview",
+			"properties": {
+				"collation": "SQL_Latin1_General_CP1_CI_AS",
+				"maxSizeBytes": 263882790666240,
+				"annotations": []
+			},
+			"dependsOn": [],
+			"location": "centralindia"
+		}
+	]
+}
